@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overlord — Setup &amp; Deployment Guide</title>
+    <meta
+      name="description"
+      content="Step-by-step guide to run Overlord locally and deploy it to Azure with a custom domain."
+    />
+    <style>
+      :root {
+        --bg: #0d1117;
+        --bg-soft: #161b22;
+        --bg-code: #0b0f14;
+        --border: #262c36;
+        --fg: #e6edf3;
+        --fg-muted: #9aa4b2;
+        --accent: #6ea8fe;
+        --accent-2: #8b5cf6;
+        --success: #3fb950;
+        --warning: #d29922;
+        --danger: #f85149;
+        --radius: 10px;
+        --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #ffffff;
+          --bg-soft: #f6f8fa;
+          --bg-code: #f6f8fa;
+          --border: #d0d7de;
+          --fg: #1f2328;
+          --fg-muted: #636c76;
+          --accent: #0969da;
+          --accent-2: #6639ba;
+          --bg-code: #f6f8fa;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--sans);
+        line-height: 1.6;
+        font-size: 16px;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 260px minmax(0, 1fr);
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+      /* Sidebar */
+      nav.toc {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        overflow-y: auto;
+        padding: 28px 20px;
+        border-right: 1px solid var(--border);
+        font-size: 14px;
+      }
+      nav.toc .brand {
+        font-weight: 700;
+        font-size: 18px;
+        letter-spacing: -0.01em;
+        margin-bottom: 4px;
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      nav.toc .tag {
+        color: var(--fg-muted);
+        font-size: 12px;
+        margin-bottom: 22px;
+      }
+      nav.toc a {
+        display: block;
+        padding: 5px 10px;
+        border-radius: 6px;
+        color: var(--fg-muted);
+        border-left: 2px solid transparent;
+      }
+      nav.toc a:hover {
+        color: var(--fg);
+        background: var(--bg-soft);
+        text-decoration: none;
+      }
+      nav.toc a.active {
+        color: var(--fg);
+        border-left-color: var(--accent);
+        background: var(--bg-soft);
+      }
+      nav.toc a.sub {
+        padding-left: 22px;
+        font-size: 13px;
+      }
+      nav.toc .grp {
+        margin-top: 16px;
+        text-transform: uppercase;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        color: var(--fg-muted);
+        padding: 4px 10px;
+      }
+      /* Main */
+      main {
+        padding: 40px 48px 120px;
+        min-width: 0;
+      }
+      .hero {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 28px 30px;
+        background: linear-gradient(135deg, var(--bg-soft), transparent);
+        margin-bottom: 40px;
+      }
+      .hero h1 {
+        margin: 0 0 8px;
+        font-size: 30px;
+        letter-spacing: -0.02em;
+      }
+      .hero p {
+        margin: 0;
+        color: var(--fg-muted);
+        max-width: 62ch;
+      }
+      .pills {
+        margin-top: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .pill {
+        font-size: 12px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--fg-muted);
+      }
+      h2 {
+        font-size: 23px;
+        letter-spacing: -0.01em;
+        margin: 52px 0 6px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+      h2:first-of-type {
+        border-top: none;
+      }
+      h3 {
+        font-size: 17px;
+        margin: 30px 0 8px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .step {
+        flex: 0 0 auto;
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        font-weight: 700;
+        color: #fff;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      }
+      p,
+      li {
+        color: var(--fg);
+      }
+      code {
+        font-family: var(--mono);
+        font-size: 0.86em;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        padding: 1px 5px;
+      }
+      pre {
+        position: relative;
+        background: var(--bg-code);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+        overflow-x: auto;
+        font-family: var(--mono);
+        font-size: 13.5px;
+        line-height: 1.55;
+      }
+      pre code {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: inherit;
+      }
+      .copy {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        font-family: var(--sans);
+        font-size: 11px;
+        color: var(--fg-muted);
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 3px 8px;
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.12s;
+      }
+      pre:hover .copy {
+        opacity: 1;
+      }
+      .copy:hover {
+        color: var(--fg);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 14px 0;
+        font-size: 14px;
+        display: block;
+        overflow-x: auto;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 8px 12px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: var(--bg-soft);
+        font-weight: 600;
+      }
+      td code {
+        white-space: nowrap;
+      }
+      .callout {
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--accent);
+        border-radius: 8px;
+        background: var(--bg-soft);
+        padding: 12px 16px;
+        margin: 16px 0;
+        font-size: 14.5px;
+      }
+      .callout.warn {
+        border-left-color: var(--warning);
+      }
+      .callout.tip {
+        border-left-color: var(--success);
+      }
+      .callout .lbl {
+        font-weight: 700;
+        margin-right: 6px;
+      }
+      .callout.warn .lbl {
+        color: var(--warning);
+      }
+      .callout.tip .lbl {
+        color: var(--success);
+      }
+      .callout.note .lbl {
+        color: var(--accent);
+      }
+      footer {
+        margin-top: 60px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        color: var(--fg-muted);
+        font-size: 13px;
+      }
+      .diagram {
+        color: var(--fg-muted);
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      .menu-btn {
+        display: none;
+      }
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        nav.toc {
+          position: static;
+          height: auto;
+          border-right: none;
+          border-bottom: 1px solid var(--border);
+          display: none;
+        }
+        nav.toc.open {
+          display: block;
+        }
+        main {
+          padding: 24px 20px 80px;
+        }
+        .menu-btn {
+          display: inline-block;
+          margin: 16px 0 0 20px;
+          background: var(--bg-soft);
+          color: var(--fg);
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          padding: 8px 14px;
+          cursor: pointer;
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <button class="menu-btn" onclick="document.querySelector('nav.toc').classList.toggle('open')">
+      ☰ Contents
+    </button>
+    <div class="layout">
+      <nav class="toc" id="toc">
+        <div class="brand">Overlord</div>
+        <div class="tag">Setup &amp; Deployment Guide</div>
+        <a href="#overview">Overview</a>
+        <a href="#architecture">Architecture</a>
+        <div class="grp">Part 1 · Local</div>
+        <a href="#local" class="sub">Run it locally</a>
+        <a href="#gates" class="sub">Quality gates</a>
+        <div class="grp">Part 2 · Deploy to Azure</div>
+        <a href="#s1" class="sub">1 · Provision (Bicep)</a>
+        <a href="#s2" class="sub">2 · Container Apps</a>
+        <a href="#s3" class="sub">3 · Entra app</a>
+        <a href="#s4" class="sub">4 · GitHub → Azure OIDC</a>
+        <a href="#s5" class="sub">5 · Secrets &amp; variables</a>
+        <a href="#s6" class="sub">6 · DNS + domain</a>
+        <a href="#s7" class="sub">7 · Defender</a>
+        <a href="#s8" class="sub">8 · Deploy</a>
+        <a href="#s9" class="sub">9 · First run</a>
+        <div class="grp">Reference</div>
+        <a href="#runtime" class="sub">Runtime diagram</a>
+        <a href="#troubleshooting" class="sub">Troubleshooting</a>
+      </nav>
+
+      <main>
+        <div class="hero">
+          <h1>Overlord — Setup &amp; Deployment Guide</h1>
+          <p>
+            Vendor, contractor, systems &amp; supply-chain-security management for the Head of IT.
+            This guide takes you from a fresh clone to a running local instance, then all the way to
+            a custom-domain Azure deployment. Follow it top to bottom.
+          </p>
+          <div class="pills">
+            <span class="pill">Next.js 16</span>
+            <span class="pill">PostgreSQL · Drizzle</span>
+            <span class="pill">Temporal</span>
+            <span class="pill">Microsoft Entra ID</span>
+            <span class="pill">Azure Container Apps</span>
+            <span class="pill">Claude review</span>
+          </div>
+        </div>
+
+        <h2 id="overview">Overview</h2>
+        <p>
+          Overlord tracks vendors (subscriptions, seats, contacts), contractors (engagements, staff,
+          calendar meetings), internal systems, projects, and their interdependencies; stores
+          contracts with versioning and <strong>Claude-powered review</strong>; surfaces
+          dependency/container <strong>CVEs</strong>; and maps <strong>who can access what</strong>.
+        </p>
+        <p>The repo is a pnpm monorepo with three deployable concerns and three shared packages:</p>
+        <pre><code>apps/
+  web/          Next.js app (UI, Server Actions, Route Handlers, proxy.ts)
+  worker/       Temporal worker (workflows + activities)
+packages/
+  core/         Domain enums, RBAC, money math, AES-GCM crypto (framework-free)
+  db/           Drizzle schema, migrations, seed, settings service
+  integrations/ GitHub, OSV, Defender, Claude, Blob, Graph, Key Vault clients
+infra/          Azure Bicep IaC (VNet, ACR, Key Vault, Postgres, Storage, ACA env)
+.github/workflows/  ci.yml (PR gate) + deploy.yml (merge-to-main release)</code></pre>
+
+        <h2 id="architecture">Design principles worth knowing first</h2>
+        <ul>
+          <li>
+            <strong>Config lives in the database, not env.</strong> Only three infrastructure
+            secrets are set at deploy time; integration credentials (GitHub, Claude, Temporal) are
+            entered in the <strong>Settings</strong> UI after first login and stored encrypted (or
+            in Key Vault) by the app itself.
+          </li>
+          <li>
+            <strong>First owner is claimed on first login.</strong> The first person to sign in via
+            Entra becomes the <code>owner</code> — there is no bootstrap env var.
+          </li>
+          <li>
+            <strong>Secrets are write-only in the UI.</strong> Once saved they show
+            &ldquo;Configured&nbsp;✓&rdquo; and never round-trip back to the browser.
+          </li>
+          <li>
+            <strong>Everything runs inside a private VNet</strong> — VNet-injected Container Apps,
+            private-access Postgres, and private endpoints for Key Vault / Storage / ACR.
+          </li>
+        </ul>
+
+        <!-- PART 1 -->
+        <h2 id="local">Part 1 — Run it locally</h2>
+        <p>
+          Prerequisites: <strong>Node 24</strong>, <strong>pnpm 10</strong>,
+          <strong>Docker</strong>.
+        </p>
+        <pre><code>pnpm install
+cp .env.example .env                 # see the note below for the minimum to fill in
+pnpm infra:up                        # Postgres + Temporal dev server (docker)
+pnpm db:migrate                      # apply schema
+pnpm db:seed                         # license catalog + a little demo data
+pnpm dev                             # web on :3000, worker polling Temporal</code></pre>
+        <p>
+          Web UI: <a href="http://localhost:3000">http://localhost:3000</a> · Temporal UI:
+          <a href="http://localhost:8233">http://localhost:8233</a>
+        </p>
+        <div class="callout note">
+          <span class="lbl">Minimum local .env</span> <code>DATABASE_URL</code> (the default works
+          with the docker Postgres), <code>AUTH_SECRET</code> (<code>openssl rand -base64 32</code
+          >), and <code>OVERLORD_ENCRYPTION_KEY</code> (<code>openssl rand -base64 32</code>, a
+          32-byte key). Blob storage falls back to a local <code>.overlord-blobs/</code> folder when
+          <code>AZURE_STORAGE_ACCOUNT</code> is unset.
+        </div>
+        <ul>
+          <li>
+            <strong>Auth locally:</strong> real sign-in needs Entra credentials in
+            <code>.env</code>. For quick UI work or the e2e suite, set
+            <code>E2E_BYPASS_AUTH=1</code> to be treated as an owner.
+          </li>
+          <li>
+            <strong>First run:</strong> the first person to sign in via Entra becomes the owner and
+            is sent to <code>/setup</code>.
+          </li>
+        </ul>
+
+        <h3 id="gates">Quality gates (identical to CI)</h3>
+        <pre><code>pnpm typecheck     # all packages
+pnpm lint          # prettier --check
+pnpm db:check      # migration/schema drift
+pnpm test          # unit + integration (vitest, needs Postgres for db tests)
+pnpm test:e2e      # Playwright (builds + starts the app)</code></pre>
+
+        <!-- PART 2 -->
+        <h2 id="deploy">Part 2 — Deploy to Azure (first time)</h2>
+        <p>
+          The complete path from an empty Azure subscription + GitHub repo to a running,
+          custom-domain deployment. Do the one-time setup (steps 1–7) once; after that, every push
+          to <code>main</code> deploys automatically (step 8).
+        </p>
+        <div class="callout note">
+          <span class="lbl">Prereqs</span> an Azure subscription (Owner, or Contributor + User
+          Access Administrator), the Azure CLI (<code>az login</code>), an Entra tenant you can
+          register apps in, a GitHub repo hosting this code, and a domain you control. Naming below
+          assumes the <code>overlord</code> prefix and resource group <code>overlord-prod</code> —
+          adjust to taste (the Bicep <code>namePrefix</code> param and the <code>env:</code> block
+          in <code>deploy.yml</code> must agree).
+        </div>
+
+        <h3 id="s1"><span class="step">1</span> Provision infrastructure (Bicep)</h3>
+        <pre><code>az group create -n overlord-prod -l eastus
+
+az deployment group create -g overlord-prod -f infra/main.bicep \
+  -p adminObjectId="$(az ad signed-in-user show --query id -o tsv)" \
+  -p postgresAdminPassword='&lt;a-strong-password&gt;'</code></pre>
+        <p>
+          This creates a VNet with subnets, ACR (Premium), Key Vault, Log Analytics + a Container
+          Apps environment (VNet-injected), Postgres Flexible Server (private access), Storage + a
+          <code>documents</code> container, and private endpoints for KV/Storage/ACR with public
+          access disabled. Note the outputs: <code>acrLoginServer</code>, <code>keyVaultName</code>,
+          <code>postgresFqdn</code>, <code>storageAccountName</code>.
+        </p>
+
+        <h3 id="s2"><span class="step">2</span> Create the two Container Apps + identities</h3>
+        <p>
+          Create <code>overlord-web</code> and <code>overlord-worker</code> on the environment from
+          step 1, each with a <strong>system-assigned managed identity</strong>, then grant roles:
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Identity</th>
+              <th>Role</th>
+              <th>Scope</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>web <strong>and</strong> worker</td>
+              <td>Key Vault Secrets User</td>
+              <td>the Key Vault</td>
+            </tr>
+            <tr>
+              <td>web</td>
+              <td>Storage Blob Data Contributor</td>
+              <td>the storage account</td>
+            </tr>
+            <tr>
+              <td>web + worker</td>
+              <td>AcrPull</td>
+              <td>the ACR</td>
+            </tr>
+            <tr>
+              <td>web</td>
+              <td>Container Apps Contributor (or a custom restart role)</td>
+              <td>
+                the <strong>worker</strong> app (lets &ldquo;Save &amp; restart worker&rdquo; work)
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <pre><code># example role assignment
+WEB_MI=$(az containerapp show -g overlord-prod -n overlord-web --query identity.principalId -o tsv)
+az role assignment create --assignee "$WEB_MI" --role "Key Vault Secrets User" \
+  --scope $(az keyvault show -n overlord-kv --query id -o tsv)</code></pre>
+
+        <h3 id="s3"><span class="step">3</span> Register the Entra application (auth)</h3>
+        <ol>
+          <li><strong>Entra admin center → App registrations → New registration.</strong></li>
+          <li>
+            <strong>Redirect URI</strong> (Web):
+            <code>https://&lt;APP_BASE_URL&gt;/api/auth/callback/microsoft-entra-id</code> (e.g.
+            <code>https://overlord.yourco.com/...</code>). Add it now with your intended domain.
+          </li>
+          <li><strong>Certificates &amp; secrets → New client secret</strong> — copy the value.</li>
+          <li>
+            <strong>API permissions → Microsoft Graph → Delegated:</strong> <code>User.Read</code>,
+            <code>Calendars.Read</code>, <code>offline_access</code>; then
+            <strong>Grant admin consent</strong>.
+          </li>
+          <li>
+            Record: <strong>Application (client) ID</strong>,
+            <strong>Directory (tenant) ID</strong>, the <strong>client secret</strong>, and the
+            issuer <code>https://login.microsoftonline.com/&lt;tenant-id&gt;/v2.0</code>.
+          </li>
+        </ol>
+
+        <h3 id="s4"><span class="step">4</span> GitHub → Azure OIDC (no stored cloud password)</h3>
+        <p>
+          Create a federated credential so GitHub Actions can authenticate to Azure without a
+          secret:
+        </p>
+        <ol>
+          <li>
+            Create (or reuse) an app registration / user-assigned identity for CI, and give it
+            Contributor on <code>overlord-prod</code>.
+          </li>
+          <li>
+            Add a <strong>federated credential</strong> for this repo's
+            <code>production</code> environment (subject
+            <code>repo:&lt;org&gt;/&lt;repo&gt;:environment:production</code>).
+          </li>
+          <li>
+            You'll use its <strong>client id</strong>, plus the <strong>tenant id</strong> and
+            <strong>subscription id</strong>, as repo secrets (next step).
+          </li>
+        </ol>
+
+        <h3 id="s5">
+          <span class="step">5</span> Configure GitHub repository secrets &amp; variables
+        </h3>
+        <p>
+          In <strong>Settings → Secrets and variables → Actions</strong> (scope to the
+          <code>production</code> environment where appropriate):
+        </p>
+        <p>
+          <strong>Secrets</strong> — sensitive; synced to Key Vault by the deploy or used by the
+          pipeline:
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Secret</th>
+              <th>How to obtain</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>DATABASE_URL</code></td>
+              <td>
+                <code
+                  >postgresql://overlord:&lt;pw&gt;@&lt;postgresFqdn&gt;:5432/overlord?sslmode=require</code
+                >
+                (FQDN from step 1)
+              </td>
+            </tr>
+            <tr>
+              <td><code>AUTH_SECRET</code></td>
+              <td><code>openssl rand -base64 32</code></td>
+            </tr>
+            <tr>
+              <td><code>OVERLORD_ENCRYPTION_KEY</code></td>
+              <td>
+                <code>openssl rand -base64 32</code> — 32-byte key that encrypts integration secrets
+                at rest
+              </td>
+            </tr>
+            <tr>
+              <td><code>AUTH_MICROSOFT_ENTRA_ID_SECRET</code></td>
+              <td>Entra client secret (step 3)</td>
+            </tr>
+            <tr>
+              <td><code>AZURE_CLIENT_ID</code></td>
+              <td>CI app/identity client id (step 4)</td>
+            </tr>
+            <tr>
+              <td><code>AZURE_TENANT_ID</code></td>
+              <td>your tenant id</td>
+            </tr>
+            <tr>
+              <td><code>AZURE_SUBSCRIPTION_ID</code></td>
+              <td>your subscription id</td>
+            </tr>
+          </tbody>
+        </table>
+        <p><strong>Variables</strong> — non-sensitive; injected as container envs:</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>APP_BASE_URL</code></td>
+              <td>
+                the public HTTPS URL, e.g. <code>https://overlord.yourco.com</code> (also set as
+                <code>AUTH_URL</code>)
+              </td>
+            </tr>
+            <tr>
+              <td><code>AZURE_STORAGE_ACCOUNT</code></td>
+              <td><code>storageAccountName</code> output from step 1</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="callout note">
+          <span class="lbl">Note</span> Entra client id / tenant / issuer are needed by the running
+          web app too — set <code>AUTH_MICROSOFT_ENTRA_ID_ID</code> and
+          <code>AUTH_MICROSOFT_ENTRA_ID_ISSUER</code> as container env vars on the web app.
+          Credentials for <strong>GitHub, Claude, and Temporal</strong> are <strong>not</strong> set
+          here — they're entered in the Settings UI after first login.
+        </div>
+
+        <h3 id="s6"><span class="step">6</span> DNS + custom domain</h3>
+        <p>Point your domain at the web Container App and bind a managed certificate:</p>
+        <pre><code>az containerapp show -g overlord-prod -n overlord-web \
+  --query properties.configuration.ingress.fqdn -o tsv
+az containerapp show -g overlord-prod -n overlord-web \
+  --query properties.customDomainVerificationId -o tsv</code></pre>
+        <p>Create these DNS records at your provider:</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Name</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>CNAME</code></td>
+              <td><code>overlord</code> (your subdomain)</td>
+              <td>the app's <code>&lt;...&gt;.azurecontainerapps.io</code> FQDN</td>
+            </tr>
+            <tr>
+              <td><code>TXT</code></td>
+              <td><code>asuid.overlord</code></td>
+              <td>the <code>customDomainVerificationId</code> value</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          (For an apex/root domain use an <code>A</code>/<code>ALIAS</code> to the environment's
+          static IP instead of a <code>CNAME</code>.) Then bind the domain + managed certificate:
+        </p>
+        <pre><code>az containerapp hostname add -g overlord-prod -n overlord-web --hostname overlord.yourco.com
+az containerapp hostname bind -g overlord-prod -n overlord-web \
+  --hostname overlord.yourco.com --environment overlord-env --validation-method CNAME</code></pre>
+        <p>
+          Finally set <code>APP_BASE_URL</code> (step 5) to the final
+          <code>https://overlord.yourco.com</code> and make sure the Entra redirect URI (step 3)
+          matches.
+        </p>
+
+        <h3 id="s7"><span class="step">7</span> Enable Defender for Containers</h3>
+        <p>
+          In
+          <strong>Microsoft Defender for Cloud → Environment settings → your subscription</strong>,
+          turn on the <strong>Containers</strong> plan so ACR images are scanned. The worker's
+          container-findings sync reads the results via Azure Resource Graph.
+        </p>
+
+        <h3 id="s8"><span class="step">8</span> Deploy</h3>
+        <p>
+          Push to <code>main</code> (or run the <strong>Deploy</strong> workflow manually).
+          <code>deploy.yml</code> runs, in order:
+        </p>
+        <ol>
+          <li>
+            <strong>Sync Secrets</strong> — OIDC login to Azure, push the GitHub secrets into Key
+            Vault.
+          </li>
+          <li>
+            <strong>Build &amp; push</strong> — build <code>overlord-web</code> /
+            <code>overlord-worker</code> images to ACR (tagged with the commit SHA).
+          </li>
+          <li>
+            <strong>Migrate</strong> — run <code>pnpm db:migrate</code> against the production
+            database.
+          </li>
+          <li>
+            <strong>Deploy</strong> — roll the web + worker Container Apps to the new revision
+            (injecting <code>APP_BASE_URL</code>/<code>AUTH_URL</code> + storage/KV reference envs)
+            and health-check <code>/api/health</code>.
+          </li>
+        </ol>
+        <div class="callout tip">
+          <span class="lbl">Merge gate</span> <code>main</code> is branch-protected; PRs must pass
+          <code>ci.yml</code> (typecheck, lint, drift check, unit + e2e tests) before merge.
+        </div>
+
+        <h3 id="s9"><span class="step">9</span> First run &amp; configuration</h3>
+        <ol>
+          <li>
+            Visit <code>https://overlord.yourco.com</code> and sign in with Entra — the first
+            sign-in becomes the <strong>owner</strong> and lands on <code>/setup</code> (set
+            notification sender + reporting currency).
+          </li>
+          <li>
+            In <strong>Settings</strong>:
+            <ul>
+              <li>
+                <strong>GitHub</strong> → <em>Create GitHub App</em> (generates the App + private
+                key automatically; install it on your org), or paste an existing App's details.
+              </li>
+              <li><strong>Claude</strong> → paste an API key (enables contract review).</li>
+              <li>
+                <strong>Temporal</strong> → point at your Temporal Cloud namespace + API key. Saving
+                restarts the worker and <strong>auto-registers default schedules</strong> (security
+                sync, container sync, renewal reminders) — tune them under
+                <strong>Settings → Schedules</strong>.
+              </li>
+              <li>
+                <strong>Access</strong> → add allowlisted app users + roles, and the internal-people
+                directory.
+              </li>
+            </ul>
+          </li>
+        </ol>
+
+        <h2 id="runtime">How it fits together (runtime)</h2>
+        <pre class="diagram"><code>Browser ─▶ Next.js web (Container App) ─▶ Postgres (private)
+             │  ├─▶ Blob (Managed Identity) — contract PDFs
+             │  ├─▶ Key Vault — secrets (Managed Identity)
+             │  └─▶ Temporal client — start/query workflows + schedules
+             ▼
+     Microsoft Entra (Auth.js)      Temporal ◀── worker (Container App)
+                                              ├─▶ GitHub App (Octokit)
+                                              ├─▶ OSV.dev (advisories)
+                                              ├─▶ Defender for Cloud (ARG)
+                                              └─▶ Claude (contract review)</code></pre>
+        <p>
+          Configuration &amp; integration credentials live in Postgres (secrets AES-GCM-encrypted or
+          in Key Vault), managed at runtime through the Settings UI — only infrastructure secrets
+          are in GitHub / Key Vault.
+        </p>
+
+        <h2 id="troubleshooting">Troubleshooting</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Symptom</th>
+              <th>Likely cause &amp; fix</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Sign-in loops or 400 from Entra</td>
+              <td>
+                Redirect URI mismatch — it must be exactly
+                <code>https://&lt;APP_BASE_URL&gt;/api/auth/callback/microsoft-entra-id</code>, and
+                <code>APP_BASE_URL</code> must equal your real domain.
+              </td>
+            </tr>
+            <tr>
+              <td>Saving a Settings secret crashes</td>
+              <td>
+                <code>OVERLORD_ENCRYPTION_KEY</code> must decode to exactly 32 bytes — regenerate
+                with <code>openssl rand -base64 32</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>&ldquo;Restart the worker manually&rdquo; after saving Temporal</td>
+              <td>
+                The web identity lacks the restart role on the worker app (step 2, row 4), or you're
+                running locally (expected — restart the worker yourself).
+              </td>
+            </tr>
+            <tr>
+              <td>Contract review never completes</td>
+              <td>
+                The Temporal worker isn't running / reachable, or the Claude API key isn't set.
+                Check <strong>Settings → Claude</strong> and the worker logs.
+              </td>
+            </tr>
+            <tr>
+              <td>No container CVEs appear</td>
+              <td>
+                Defender for Containers isn't enabled on the subscription (step 7), or no images
+                have been scanned yet.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <footer>
+          Overlord — internal deployment guide. Served via GitHub Pages from <code>/docs</code>. The
+          canonical, always-current version of these steps lives in the repo
+          <a href="../README.md">README</a>.
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      // Copy buttons on code blocks
+      document.querySelectorAll('pre').forEach((pre) => {
+        const btn = document.createElement('button');
+        btn.className = 'copy';
+        btn.textContent = 'Copy';
+        btn.addEventListener('click', () => {
+          const code = pre.querySelector('code');
+          navigator.clipboard.writeText(code ? code.innerText : pre.innerText).then(() => {
+            btn.textContent = 'Copied';
+            setTimeout(() => (btn.textContent = 'Copy'), 1200);
+          });
+        });
+        pre.appendChild(btn);
+      });
+
+      // Scroll-spy: highlight the active TOC link
+      const links = [...document.querySelectorAll('nav.toc a')];
+      const map = new Map();
+      links.forEach((l) => {
+        const id = l.getAttribute('href').slice(1);
+        const el = document.getElementById(id);
+        if (el) map.set(el, l);
+      });
+      const obs = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              links.forEach((l) => l.classList.remove('active'));
+              const l = map.get(e.target);
+              if (l) l.classList.add('active');
+            }
+          });
+        },
+        { rootMargin: '-10% 0px -80% 0px' },
+      );
+      map.forEach((_, el) => obs.observe(el));
+    </script>
+  </body>
+</html>

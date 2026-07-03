@@ -1,0 +1,34 @@
+# Local development dependencies for Overlord.
+# Prod uses Azure Database for PostgreSQL Flexible Server + Temporal Cloud.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: overlord-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: overlord
+      POSTGRES_PASSWORD: overlord
+      POSTGRES_DB: overlord
+    ports:
+      - '5432:5432'
+    volumes:
+      - overlord-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U overlord -d overlord']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Temporal dev server (frontend gRPC on 7233, Web UI on 8233).
+  # Mirrors Temporal Cloud's client API for local workflow development.
+  temporal:
+    image: temporalio/temporal:latest
+    container_name: overlord-temporal
+    restart: unless-stopped
+    command: ['server', 'start-dev', '--ip', '0.0.0.0', '--namespace', 'overlord']
+    ports:
+      - '7233:7233'
+      - '8233:8233'
+
+volumes:
+  overlord-pgdata:

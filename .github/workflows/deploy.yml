@@ -1,0 +1,151 @@
+name: Deploy
+
+# Release pipeline. Runs on merge to main. Jobs run in order; each depends on
+# the previous. Azure auth uses OIDC federated credentials (no stored cloud
+# secret). App secrets live in GitHub Environments and are synced to Key Vault
+# as the FIRST action, making Key Vault the single runtime source of truth.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # required for azure/login OIDC
+  contents: read
+
+env:
+  AZURE_RESOURCE_GROUP: overlord-prod
+  KEY_VAULT_NAME: overlord-kv
+  ACR_NAME: overlordacr
+  CONTAINERAPP_ENV: overlord-env
+  WEB_APP: overlord-web
+  WORKER_APP: overlord-worker
+
+jobs:
+  # ── Job 1: Sync Secrets (first action) ──────────────────────────────────
+  # Push app secrets from GitHub → Azure Key Vault. Runtime reads from Key
+  # Vault via Managed Identity; GitHub only ever holds the source values.
+  sync-secrets:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sync GitHub secrets → Key Vault
+        uses: azure/cli@v2
+        with:
+          azcliversion: latest
+          inlineScript: |
+            set -euo pipefail
+            sync() {
+              local name="$1"; local value="$2"
+              if [ -z "$value" ]; then echo "skip $name (empty)"; return; fi
+              az keyvault secret set --vault-name "$KEY_VAULT_NAME" --name "$name" --value "$value" --output none
+              echo "synced $name"
+            }
+            # Only infrastructure secrets are synced here. Integration
+            # credentials (GitHub App, Temporal API key, Graph sender) are
+            # configured at runtime via the Settings UI and stored by the app
+            # (Postgres-encrypted, or Key Vault written directly by the app).
+            sync database-url                 "${{ secrets.DATABASE_URL }}"
+            sync auth-secret                  "${{ secrets.AUTH_SECRET }}"
+            sync entra-client-secret          "${{ secrets.AUTH_MICROSOFT_ENTRA_ID_SECRET }}"
+            sync overlord-encryption-key      "${{ secrets.OVERLORD_ENCRYPTION_KEY }}"
+
+  # ── Job 2: Build & push images ──────────────────────────────────────────
+  build-push:
+    runs-on: ubuntu-latest
+    needs: sync-secrets
+    environment: production
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - id: meta
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - name: ACR build (web)
+        run: az acr build --registry "$ACR_NAME" --image "overlord-web:${{ steps.meta.outputs.tag }}" --file apps/web/Dockerfile .
+      - name: ACR build (worker)
+        run: az acr build --registry "$ACR_NAME" --image "overlord-worker:${{ steps.meta.outputs.tag }}" --file apps/worker/Dockerfile .
+
+  # ── Job 3: Migrate ──────────────────────────────────────────────────────
+  migrate:
+    runs-on: ubuntu-latest
+    needs: build-push
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run migrations against prod DB
+        run: pnpm db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+  # ── Job 4: Deploy to Container Apps ─────────────────────────────────────
+  deploy:
+    runs-on: ubuntu-latest
+    needs: [build-push, migrate]
+    environment: production
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy web + worker revisions
+        uses: azure/cli@v2
+        with:
+          azcliversion: latest
+          inlineScript: |
+            set -euo pipefail
+            TAG="${{ needs.build-push.outputs.tag }}"
+            # Web: new image + non-secret reference envs (blob via Managed
+            # Identity, and the coordinates it needs to restart the worker).
+            az containerapp update -g "$AZURE_RESOURCE_GROUP" -n "$WEB_APP" \
+              --image "$ACR_NAME.azurecr.io/overlord-web:$TAG" \
+              --set-env-vars \
+                "APP_BASE_URL=${{ vars.APP_BASE_URL }}" \
+                "AUTH_URL=${{ vars.APP_BASE_URL }}" \
+                "AZURE_STORAGE_ACCOUNT=${{ vars.AZURE_STORAGE_ACCOUNT }}" \
+                "AZURE_STORAGE_CONTAINER=documents" \
+                "AZURE_KEY_VAULT_NAME=$KEY_VAULT_NAME" \
+                "AZURE_RESOURCE_GROUP=$AZURE_RESOURCE_GROUP" \
+                "AZURE_SUBSCRIPTION_ID=${{ secrets.AZURE_SUBSCRIPTION_ID }}" \
+                "WORKER_CONTAINERAPP_NAME=$WORKER_APP"
+            az containerapp update -g "$AZURE_RESOURCE_GROUP" -n "$WORKER_APP" \
+              --image "$ACR_NAME.azurecr.io/overlord-worker:$TAG" \
+              --set-env-vars \
+                "AZURE_KEY_VAULT_NAME=$KEY_VAULT_NAME"
+      - name: Health check web revision
+        run: |
+          set -euo pipefail
+          FQDN=$(az containerapp show -g "$AZURE_RESOURCE_GROUP" -n "$WEB_APP" --query properties.configuration.ingress.fqdn -o tsv)
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://$FQDN/api/health" || true)
+            if [ "$code" = "200" ]; then echo "healthy"; exit 0; fi
+            echo "waiting for health ($code)…"; sleep 10
+          done
+          echo "health check failed"; exit 1

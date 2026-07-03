@@ -1,0 +1,77 @@
+name: CI
+
+# Merge gate. Branch protection on `main` marks these jobs required, so a PR
+# cannot merge until they pass. Each new feature extends the test suite.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DATABASE_URL: postgresql://overlord:overlord@localhost:5432/overlord
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: overlord
+          POSTGRES_PASSWORD: overlord
+          POSTGRES_DB: overlord
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U overlord -d overlord"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Migration drift check
+        run: pnpm db:check
+
+      - name: Apply migrations
+        run: pnpm db:migrate
+
+      - name: Build
+        run: pnpm build
+
+      - name: Unit & integration tests
+        run: pnpm test
+
+      - name: Install Playwright browsers
+        run: pnpm --filter @overlord/web exec playwright install --with-deps chromium
+
+      - name: E2E smoke tests
+        run: pnpm test:e2e
+        env:
+          AUTH_SECRET: ci-e2e-secret-not-used-in-prod
+          E2E_BYPASS_AUTH: '1'

@@ -1,0 +1,37 @@
+{
+  "name": "@overlord/integrations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./osv": "./src/osv.ts",
+    "./github": "./src/github.ts",
+    "./defender": "./src/defender.ts",
+    "./email": "./src/email.ts",
+    "./keyvault": "./src/keyvault.ts",
+    "./containerapps": "./src/containerapps.ts",
+    "./claude": "./src/claude.ts",
+    "./blob": "./src/blob.ts",
+    "./graph": "./src/graph.ts",
+    "./teams": "./src/teams.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.68.0",
+    "@azure/arm-appcontainers": "^2.1.0",
+    "@azure/arm-resourcegraph": "^4.2.1",
+    "@azure/identity": "^4.5.0",
+    "@azure/keyvault-secrets": "^4.9.0",
+    "@azure/storage-blob": "^12.26.0",
+    "@octokit/auth-app": "^7.1.5",
+    "@overlord/core": "workspace:*",
+    "octokit": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "vitest": "^3.0.5"
+  }
+}

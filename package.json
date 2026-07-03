@@ -1,0 +1,33 @@
+{
+  "name": "overlord",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Overlord — vendor, contractor, systems & supply-chain security management for the Head of IT.",
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:web": "pnpm --filter @overlord/web dev",
+    "dev:worker": "pnpm --filter @overlord/worker dev",
+    "build": "pnpm -r build",
+    "lint": "prettier --check .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @overlord/web test:e2e",
+    "db:generate": "pnpm --filter @overlord/db generate",
+    "db:migrate": "pnpm --filter @overlord/db migrate",
+    "db:check": "pnpm --filter @overlord/db check",
+    "db:seed": "pnpm --filter @overlord/db seed",
+    "db:studio": "pnpm --filter @overlord/db studio",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3"
+  }
+}

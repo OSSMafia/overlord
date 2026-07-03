@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+
+/*
+ * Overlord design tokens. Slate-based neutral palette with an indigo accent.
+ * Dark mode via the `.dark` class on <html>.
+ */
+@theme {
+  --color-bg: hsl(0 0% 100%);
+  --color-surface: hsl(0 0% 100%);
+  --color-muted: hsl(240 5% 96%);
+  --color-border: hsl(240 6% 90%);
+  --color-fg: hsl(240 10% 4%);
+  --color-fg-muted: hsl(240 4% 46%);
+  --color-primary: hsl(243 75% 59%);
+  --color-primary-fg: hsl(0 0% 100%);
+  --color-success: hsl(142 71% 45%);
+  --color-warning: hsl(38 92% 50%);
+  --color-danger: hsl(0 72% 51%);
+  --color-critical: hsl(348 83% 47%);
+  --radius: 0.625rem;
+}
+
+.dark {
+  --color-bg: hsl(240 10% 4%);
+  --color-surface: hsl(240 6% 10%);
+  --color-muted: hsl(240 5% 14%);
+  --color-border: hsl(240 5% 18%);
+  --color-fg: hsl(0 0% 98%);
+  --color-fg-muted: hsl(240 5% 65%);
+  --color-primary: hsl(243 75% 66%);
+  --color-primary-fg: hsl(240 10% 4%);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    color-scheme: light dark;
+  }
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Utility shorthands mapped to tokens for terse component classes. */
+@utility card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
